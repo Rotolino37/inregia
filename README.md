@@ -1,6 +1,17 @@
 # InRegia
 
+![InRegia: relatore a sinistra, proiettore a destra](docs/media/cover.png)
+
 InRegia turns a PC and a projector into a control room for live presentations: a presenter view for you, a clean and lockable screen for the audience, and an audio mixer with background music.
+
+![Demo: guida, scelta dello schermo, video e musica](docs/media/demo.gif)
+
+The progress bar of a video, its controls and the music are only on the presenter side; the audience sees the slide. [Full demo video (MP4)](docs/media/demo.mp4).
+
+| | |
+|---|---|
+| ![Library](docs/media/library.png) | ![First-run guide](docs/media/guida.png) |
+| ![Screen choice with numbered cards](docs/media/scelta-schermo.png) | ![Music tab with two screens](docs/media/musica-due-schermi.png) |
 
 ## Install
 
