@@ -130,7 +130,7 @@ function mediaCmd(m) {
 const anyMediaPlaying = () => MEDIA.some(o => !o.dead && !o.el.paused && !o.el.ended);
 
 /* ------------------------------------------------------------ musica */
-const MUS = { queue: [], idx: -1, deck: -1, playing: false, opts: { xf: 4, shuffle: false, repeat: 'all' }, played: new Set(), fadeStop: false };
+const MUS = { queue: [], idx: -1, deck: -1, playing: false, opts: { xf: 4, shuffle: false, repeat: 'all' }, played: new Set(), fading: null, fadeTk: 0 };
 function pickNext(dir) {
   const Q = MUS.queue; if (!Q.length) return -1;
   if (MUS.opts.repeat === 'one' && dir === 0) return MUS.idx >= 0 ? MUS.idx : 0;
@@ -146,7 +146,7 @@ function pickNext(dir) {
 }
 function ramp(g, to, sec) { const t = AC.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(to, t + Math.max(.02, sec)); }
 function startTrack(i, fade) {
-  initAudio(); resume();
+  initAudio(); resume(); MUS.fadeTk++; MUS.fading = null;
   const item = MUS.queue[i]; if (!item) return;
   const old = MUS.deck >= 0 ? A.decks[MUS.deck] : null;
   const nd = MUS.deck === 0 ? 1 : 0, D = A.decks[nd];
@@ -157,6 +157,19 @@ function startTrack(i, fade) {
   D.el.play().catch(() => {});
   if (old && old !== D) { ramp(old.g, 0, fade); const e = old.el; setTimeout(() => { if (A.decks[MUS.deck] !== old) e.pause(); }, fade * 1000 + 150); }
   MUS.deck = nd; MUS.idx = i; MUS.playing = true; MUS.played.add(item.id);
+}
+/* Sfuma e ferma. La curva è lineare in dB (da 0 a -48 dB, poi silenzio): con un guadagno lineare i primi secondi
+ * si sentono appena e il volume sembra crollare solo alla fine. */
+function fadeOutMusic(sec) {
+  initAudio(); resume();
+  const D = MUS.deck >= 0 ? A.decks[MUS.deck] : null;
+  if (!D || !MUS.playing) return;
+  sec = Math.max(.5, Math.min(20, +sec || 3));
+  const tk = ++MUS.fadeTk, t = AC.currentTime, g0 = Math.max(D.g.gain.value, 1e-4), N = 96, c = new Float32Array(N);
+  for (let i = 0; i < N; i++) c[i] = i === N - 1 ? 0 : g0 * Math.pow(10, -48 * (i / (N - 1)) / 20);
+  MUS.playing = false; MUS.fading = { until: Date.now() + sec * 1000, tk };
+  D.g.gain.cancelScheduledValues(t); D.g.gain.setValueAtTime(g0, t); D.g.gain.setValueCurveAtTime(c, t, sec);
+  setTimeout(() => { if (MUS.fadeTk === tk && !MUS.playing) { D.el.pause(); D.el.currentTime = 0; MUS.fading = null; } }, sec * 1000 + 80);
 }
 function musCmd(m) {
   initAudio(); resume();
@@ -170,12 +183,12 @@ function musCmd(m) {
       break;
     }
     case 'opts': Object.assign(MUS.opts, m.opts || {}); break;
-    case 'play': if (m.idx != null) startTrack(m.idx, MUS.playing ? MUS.opts.xf || .3 : .6); else if (D && !MUS.playing) { D.el.play().catch(() => {}); ramp(D.g, 1, .8); MUS.playing = true; } else if (!D) { const k = MUS.opts.shuffle ? pickNext(1) : Math.max(0, MUS.idx); if (MUS.queue.length) startTrack(k < 0 ? 0 : k, .6); } break;
+    case 'play': MUS.fadeTk++; MUS.fading = null; if (m.idx != null) startTrack(m.idx, MUS.playing ? MUS.opts.xf || .3 : .6); else if (D && !MUS.playing) { D.el.play().catch(() => {}); ramp(D.g, 1, .8); MUS.playing = true; } else if (!D) { const k = MUS.opts.shuffle ? pickNext(1) : Math.max(0, MUS.idx); if (MUS.queue.length) startTrack(k < 0 ? 0 : k, .6); } break;
     case 'pause': if (D && MUS.playing) { MUS.playing = false; ramp(D.g, 0, .8); setTimeout(() => { if (!MUS.playing) D.el.pause(); }, 850); } break;
     case 'toggle': musCmd({ a: MUS.playing ? 'pause' : 'play' }); break;
     case 'next': { const k = pickNext(1); if (k >= 0) startTrack(k, Math.min(1.5, MUS.opts.xf || .3)); break; }
     case 'prev': if (D && D.el.currentTime > 4) D.el.currentTime = 0; else { const k = pickNext(-1); if (k >= 0) startTrack(k, Math.min(1.5, MUS.opts.xf || .3)); } break;
-    case 'stop': if (D) { const sec = m.fade == null ? 2.5 : m.fade; MUS.playing = false; ramp(D.g, 0, sec); setTimeout(() => { if (!MUS.playing) { D.el.pause(); D.el.currentTime = 0; } }, sec * 1000 + 100); } break;
+    case 'stop': fadeOutMusic(m.fade); break;
     case 'seek': if (D && isFinite(D.el.duration)) D.el.currentTime = Math.max(0, Math.min(D.el.duration - .2, m.to)); break;
   }
 }
@@ -252,7 +265,7 @@ setInterval(() => {
   st.media = MEDIA.map(o => o.dead ? { dead: true } : { cur: o.el.currentTime, dur: isFinite(o.el.duration) ? o.el.duration : (o.md.dur || 0), paused: o.el.paused, ended: o.el.ended || !!o.endedTrim, started: o.started, stopped: o.stopped, err: o.err || null });
   if (AC) {
     const D = MUS.deck >= 0 ? A.decks[MUS.deck] : null;
-    st.mus = { idx: MUS.idx, id: D && D.item ? D.item.id : null, playing: MUS.playing, held: !!(A && A._duckPaused && A._duckPaused.size), cur: D ? D.el.currentTime : 0, dur: D && isFinite(D.el.duration) ? D.el.duration : 0 };
+    st.mus = { idx: MUS.idx, id: D && D.item ? D.item.id : null, playing: MUS.playing, fading: !!(MUS.fading && Date.now() < MUS.fading.until + 80), held: !!(A && A._duckPaused && A._duckPaused.size), cur: D ? D.el.currentTime : 0, dur: D && isFinite(D.el.duration) ? D.el.duration : 0 };
     const pk = x => [peak(x.l, x.b), peak(x.r, x.b)];
     st.lv = { pres: pk(A.presM), mus: pk(A.musM), mas: pk(A.masM) };
     if (tick % 2 === 0) st.sp = { p: bands(A.presSp), m: bands(A.musSp) };

@@ -135,6 +135,11 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: path.
     await pr.waitForLoadState(); await au.waitForLoadState();
     await until(() => pr.evaluate(() => !!(window.mlib && mlib.data && window.curView)), 15000);
     await sleep(1200);
+    // guida al primo avvio del relatore: compare una volta sola, si chiude con Esc
+    const tourOn = await pr.evaluate(() => !!document.querySelector('.dlg-bg.tour'));
+    check('guida iniziale alla prima apertura di una presentazione', tourOn, tourOn);
+    await pr.keyboard.press('Escape'); await sleep(400);
+    check('guida chiusa e ricordata', !(await pr.evaluate(() => !!document.querySelector('.dlg-bg'))) && JSON.parse(fs.readFileSync(path.join(data, 'settings.json'), 'utf8')).tourDone === true);
     const vis = await au.evaluate(() => document.visibilityState);
     check('proiettore chiuso ma attivo (non sospeso)', vis === 'visible', vis);
     check('proiettore non aperto all\'avvio', (await pr.evaluate(() => AUD.open)) === false, await pr.evaluate(() => AUD.open));
@@ -194,6 +199,24 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: path.
     const id2 = await pr.evaluate(() => MST.id);
     check('brano successivo', id1 && id2 && id1 !== id2, [id1, id2]);
     await pr.keyboard.press('m'); await sleep(1200);
+    // Sfuma: il volume cala in modo udibile subito (curva in dB), poi la musica si ferma e torna all'inizio del brano
+    await pr.keyboard.press('m'); await sleep(1500);
+    const g0 = await au.evaluate(() => A.decks[MUS.deck].g.gain.value);
+    await pr.click('#muStop'); await sleep(1300);
+    const fd = await pr.evaluate(() => ({ fading: !!MST.fading, label: $('muStop').textContent.trim(), live: $('muStop').classList.contains('live'), time: $('npTime').textContent }));
+    const g1 = await au.evaluate(() => A.decks[MUS.deck].g.gain.value);
+    check('Sfuma: volume già sceso a metà dopo poco più di un secondo', g0 > 0.9 && g1 < 0.45, { g0, g1 });
+    check('Sfuma: il pulsante mostra che sta sfumando', fd.fading && fd.live && /Sfumando/.test(fd.label) && /^Sfumando/.test(fd.time), fd);
+    await sleep(4000);
+    const fe = await au.evaluate(() => { const D = A.decks[MUS.deck]; return { paused: D.el.paused, t: D.el.currentTime, g: D.g.gain.value, playing: MUS.playing }; });
+    const fu = await pr.evaluate(() => ({ fading: !!MST.fading, label: $('muStop').textContent.trim() }));
+    check('Sfuma: a fine sfumatura la musica è ferma, in silenzio e all\'inizio', fe.paused && fe.t === 0 && fe.g === 0 && !fe.playing && !fu.fading && fu.label === 'Sfuma', { fe, fu });
+    await pr.click('#muPlay'); await sleep(1500);
+    check('dopo Sfuma, Play riparte con il volume pieno', await au.evaluate(() => { const D = A.decks[MUS.deck]; return !D.el.paused && D.g.gain.value > 0.95; }));
+    await pr.keyboard.press('m'); await sleep(1200);
+    // un secondo Sfuma mentre la musica è già ferma non fa nulla
+    await pr.click('#muStop'); await sleep(300);
+    check('Sfuma a musica ferma: nessuna sfumatura', !(await pr.evaluate(() => !!MST.fading)));
     // filtro per genere sulla coda e riproduzione Opus
     const gq = await pr.evaluate(() => { const g = mlibData.default.map(c => c.cat).find(c => /Lofi/.test(c)) || mlibData.default[0].cat; SRC.default = true; SRC.genres = [g]; rebuildQueue(false); return { g, q: QUEUE.slice() }; });
     const onlyG = gq.q.filter(x => x.startsWith('d:')).every(x => x.startsWith('d:' + gq.g + '/')) && gq.q.some(x => x.startsWith('d:' + gq.g + '/'));
@@ -225,6 +248,8 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: path.
     const dlg = await pr.evaluate(() => ({ cards: document.querySelectorAll('.dcard').length, ok: (document.querySelector('.dlg .primary') || {}).textContent }));
     const idw = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter(w => w.webContents.getURL().startsWith('data:')).length);
     check('scelta dello schermo con numeri identificativi', dlg.cards >= 1 && idw === dlg.cards && /Proietta su schermo \d/.test(dlg.ok), Object.assign({ idw }, dlg));
+    const idPos = await app.evaluate(({ BrowserWindow, screen }) => BrowserWindow.getAllWindows().filter(w => !w.isDestroyed() && w.webContents.getURL().startsWith('data:')).map(w => { const b = w.getBounds(), d = screen.getDisplayMatching(b).workArea; return { dx: b.x - d.x, dy: d.y + d.height - (b.y + b.height) }; }));
+    check('numeri identificativi in basso a sinistra, come Windows', idPos.length >= 1 && idPos.every(p => p.dx >= 0 && p.dx <= 60 && p.dy >= 0 && p.dy <= 60), idPos);
     await shot(pr, '08-presenter-choose-display');
     await pr.keyboard.press('Enter'); await sleep(1500);
     const idw2 = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter(w => !w.isDestroyed() && w.webContents.getURL().startsWith('data:')).length);
@@ -254,6 +279,7 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: path.
     await lib2.evaluate(() => { setTimeout(() => DP.invoke('deck:open', 'Effetti'), 10); });
     const pr2 = await until(() => app.windows().find(w => w.url().includes('presenter.html') && !w.isClosed()), 20000);
     await pr2.waitForLoadState(); await until(() => pr2.evaluate(() => !!(window.curView && window.M)), 15000); await sleep(1000);
+    check('guida non ripetuta alla seconda presentazione', !(await pr2.evaluate(() => !!document.querySelector('.dlg-bg.tour'))));
     const au2 = await until(() => app.windows().find(w => w.url().includes('audience.html') && !w.isClosed()), 20000);
     await pr2.keyboard.press('F5'); await sleep(500); await pr2.keyboard.press('Enter'); await sleep(1500);
     const st = async () => pr2.evaluate(() => [...curView.cur.querySelectorAll('.dv-layer')].map(l => ({ id: l.dataset.id, v: l.style.visibility, t: l.style.transform, o: l.style.opacity })));

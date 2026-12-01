@@ -23,6 +23,13 @@ DP.on('imp:progress', x => {
 function renderBanner() {
   const e = D.engine, b = $('banner');
   if (e.found && e.kind === 'bundled') { b.style.display = 'none'; return; }
+  // macOS e Linux: il motore è il LibreOffice del sistema, da installare a parte
+  if (D.platform && D.platform !== 'win32') {
+    if (e.found) { b.style.display = 'none'; return; }
+    b.style.display = 'flex';
+    b.innerHTML = `<div class="txt"><b>Per importare presentazioni serve LibreOffice</b><span class="sec">Installalo dal sito libreoffice.org o dal gestore pacchetti del sistema, poi riapri InRegia. Su macOS: brew install --cask libreoffice. Su Linux: sudo apt install libreoffice-impress.</span></div>`;
+    return;
+  }
   b.style.display = 'flex';
   b.innerHTML = e.found
     ? `<div class="txt"><b>Motore di conversione: LibreOffice installato nel sistema</b><span class="sec">Funziona. Per rendere InRegia indipendente dal sistema puoi installare il motore interno.</span></div>

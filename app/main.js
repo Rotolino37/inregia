@@ -48,7 +48,7 @@ for (const d of [DIR.decks, DIR.global]) try { fs.mkdirSync(d, { recursive: true
 
 const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return d; } };
 const writeJson = (f, o) => { try { fs.writeFileSync(f + '.tmp', JSON.stringify(o, null, 1)); fs.renameSync(f + '.tmp', f); } catch (e) {} };
-let SETTINGS = Object.assign({ renderWidth: 1920, compatGpu: false, lockOnOpen: false, videoMirror: true, updateChannel: 'stable', autoUpdateCheck: null, skipVersion: null, renderEngine: 'auto', language: 'auto' }, readJson(SETTINGS_FILE, {}));
+let SETTINGS = Object.assign({ renderWidth: 1920, compatGpu: false, lockOnOpen: false, videoMirror: true, updateChannel: 'stable', autoUpdateCheck: null, skipVersion: null, renderEngine: 'auto', language: 'auto', tourDone: false }, readJson(SETTINGS_FILE, {}));
 delete SETTINGS.autoProjector; // il proiettore si apre solo su richiesta
 const saveSettings = () => writeJson(SETTINGS_FILE, SETTINGS);
 
@@ -64,12 +64,16 @@ app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 app.commandLine.appendSwitch('disable-features', 'HardwareMediaKeyHandling,MediaSessionService,CalculateNativeWinOcclusion,BackgroundVideoTrackOptimization,BackgroundMediaSuspend');
 app.setAppUserModelId('it.inregia.app');
 nativeTheme.themeSource = 'dark';
-Menu.setApplicationMenu(null);
+// macOS ha bisogno almeno del menu di sistema (Cmd+Q, Cmd+C...); altrove niente barra dei menu
+Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
 
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => { const w = pres || lib; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
 
 /* ---------------------------------------------------------------- presentazioni */
+/* Schermo intero del proiettore: su macOS la modalità semplice (senza spazi dedicati) è l'unica adatta a un secondo schermo. */
+const fsSet = (w, on) => process.platform === 'darwin' ? w.setSimpleFullScreen(on) : w.setFullScreen(on);
+const fsIs = w => process.platform === 'darwin' ? w.isSimpleFullScreen() : w.isFullScreen();
 const winEq = (a, b) => process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
 function safeName(n) {
   let s = n.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/[. ]+$/, '').trim() || 'presentazione';
@@ -329,13 +333,28 @@ function openLibrary() {
   lib.on('closed', () => { lib = null; if (!pres && !quitting) app.quit(); });
   watchMusic(null);
 }
-function displays() {
-  const prim = screen.getPrimaryDisplay().id;
-  return screen.getAllDisplays().map((d, i) => ({ id: d.id, label: d.label || '', n: i + 1, w: d.size.width, h: d.size.height, x: d.bounds.x, y: d.bounds.y, bw: d.bounds.width, bh: d.bounds.height, primary: d.id === prim }));
+/* Schermi. INREGIA_FAKE_DISPLAYS (solo per i test) descrive schermi finti, [{id,x,y,w,h}], disposti su un unico schermo virtuale. */
+const FAKE_DISPLAYS = (() => { try { return process.env.INREGIA_FAKE_DISPLAYS ? JSON.parse(process.env.INREGIA_FAKE_DISPLAYS) : null; } catch (e) { return null; } })();
+const allDisplays = () => FAKE_DISPLAYS
+  ? FAKE_DISPLAYS.map(f => { const b = { x: f.x, y: f.y, width: f.w, height: f.h }; return { id: f.id, label: '', size: { width: f.w, height: f.h }, bounds: b, workArea: Object.assign({}, b) }; })
+  : screen.getAllDisplays();
+const primaryDisplay = () => FAKE_DISPLAYS ? allDisplays()[0] : screen.getPrimaryDisplay();
+function displayMatching(r) {
+  if (!FAKE_DISPLAYS) return screen.getDisplayMatching(r);
+  let best = null, area = -1;
+  for (const d of allDisplays()) {
+    const w = Math.min(r.x + r.width, d.bounds.x + d.bounds.width) - Math.max(r.x, d.bounds.x), h = Math.min(r.y + r.height, d.bounds.y + d.bounds.height) - Math.max(r.y, d.bounds.y);
+    const a = w > 0 && h > 0 ? w * h : 0; if (a > area) { area = a; best = d; }
+  }
+  return best || primaryDisplay();
 }
-const presenterDisplay = () => pres ? screen.getDisplayMatching(pres.getBounds()) : screen.getPrimaryDisplay();
+function displays() {
+  const prim = primaryDisplay().id;
+  return allDisplays().map((d, i) => ({ id: d.id, label: d.label || '', n: i + 1, w: d.size.width, h: d.size.height, x: d.bounds.x, y: d.bounds.y, bw: d.bounds.width, bh: d.bounds.height, primary: d.id === prim }));
+}
+const presenterDisplay = () => pres ? displayMatching(pres.getBounds()) : primaryDisplay();
 function pickDisplay(id) {
-  const all = screen.getAllDisplays();
+  const all = allDisplays();
   if (id != null) { const d = all.find(x => x.id === id); if (d) return d; }
   const pd = presenterDisplay(); return all.find(d => d.id !== pd.id) || pd;
 }
@@ -345,7 +364,7 @@ function openPresenter(id) {
   deck = { id, dir, manifest: mf, base: url.pathToFileURL(dir).href + '/' };
   fs.mkdirSync(path.join(DIR.music, id), { recursive: true });
   SETTINGS.lastDeck = id; saveSettings();
-  const wa = screen.getPrimaryDisplay().workArea;
+  const wa = primaryDisplay().workArea;
   pres = new BrowserWindow({ x: wa.x, y: wa.y, width: Math.min(1600, wa.width), height: Math.min(980, wa.height), minWidth: 1100, minHeight: 680, show: false, backgroundColor: '#14171f', icon: ICON, title: 'InRegia - ' + mf.name, autoHideMenuBar: true, webPreferences: prefs() });
   pres.loadFile(path.join(APP_DIR, 'ui', 'presenter.html'));
   pres.once('ready-to-show', () => { pres.maximize(); pres.show(); });
@@ -376,13 +395,13 @@ function createAudience() {
     if (inp.type !== 'keyDown') return;
     e.preventDefault();
     if (inp.key === 'Escape') hideAudience();
-    else if (inp.key === 'F11') aud.setFullScreen(!aud.isFullScreen());
+    else if (inp.key === 'F11') fsSet(aud, !fsIs(aud));
     else if (pres) pres.webContents.send('key', { key: inp.key, shift: inp.shift, ctrl: inp.control });
   });
 }
 function park() {
   if (!aud) return;
-  if (aud.isFullScreen()) aud.setFullScreen(false);
+  if (fsIs(aud)) fsSet(aud, false);
   const wa = presenterDisplay().workArea;
   aud.setOpacity(0); aud.setIgnoreMouseEvents(true); aud.setFocusable(false); aud.setSkipTaskbar(true); aud.setAlwaysOnTop(false);
   aud.setBounds({ x: wa.x + wa.width - 4, y: wa.y + wa.height - 4, width: 2, height: 2 });
@@ -400,6 +419,7 @@ function applyLock() {
   if (L && pres && other) pres.focus();
 }
 function showAudience(displayId) {
+  identify(false);
   if (!aud) createAudience();
   const d = pickDisplay(displayId), same = d.id === presenterDisplay().id;
   AUD.displayId = d.id; AUD.open = true;
@@ -409,7 +429,7 @@ function showAudience(displayId) {
   aud.show(); aud.moveTop();
   setTimeout(() => {
     if (!aud || !AUD.open) return;
-    aud.setBounds(d.bounds); aud.setFullScreen(true); aud.moveTop();
+    aud.setBounds(d.bounds); fsSet(aud, true); aud.moveTop();
     if (same) aud.focus();
     applyLock();
     if (!same && pres) setTimeout(() => { if (pres) pres.focus(); notifyAud(); }, 200);
@@ -425,32 +445,58 @@ function hideAudience() {
   if (pres) pres.focus();
   notifyAud();
 }
-/* Numero grande su ogni schermo mentre il relatore sceglie dove proiettare. */
-let idWins = [];
+/* Numero grande su ogni schermo mentre il relatore sceglie dove proiettare: in basso a sinistra, come l'identificazione di Windows,
+ * così non copre la finestra di scelta. Ogni chiamata invalida le precedenti (idGen) e un timer di sicurezza li chiude comunque. */
+let idWins = [], idGen = 0, idTimer = null;
 function identify(on) {
-  idWins.forEach(w => { if (!w.isDestroyed()) w.destroy(); }); idWins = [];
+  idGen++; clearTimeout(idTimer);
+  for (const w of idWins) { try { if (!w.isDestroyed()) { w.hide(); w.destroy(); } } catch (e) {} }
+  idWins = [];
   if (!on) return;
-  const pd = presenterDisplay().id;
-  screen.getAllDisplays().forEach((d, i) => {
-    const W = 360, H = 260, b = d.bounds;
-    const w = new BrowserWindow({ x: Math.round(b.x + (b.width - W) / 2), y: Math.round(b.y + (b.height - H) / 2), width: W, height: H, frame: false, transparent: true, resizable: false, movable: false,
-      focusable: false, skipTaskbar: true, alwaysOnTop: true, show: false, hasShadow: false, webPreferences: { sandbox: true, contextIsolation: true } });
+  const gen = idGen, pd = presenterDisplay().id;
+  idTimer = setTimeout(() => identify(false), 60000);
+  allDisplays().forEach((d, i) => {
+    const W = 300, H = 188, wa = d.workArea, rect = { x: wa.x + 20, y: wa.y + wa.height - H - 20, width: W, height: H };
+    const w = new BrowserWindow(Object.assign({ frame: false, transparent: true, resizable: false, movable: false,
+      focusable: false, skipTaskbar: true, alwaysOnTop: true, show: false, hasShadow: false, webPreferences: { sandbox: true, contextIsolation: true } }, rect));
     w.setAlwaysOnTop(true, 'screen-saver'); w.setIgnoreMouseEvents(true);
-    const sub = d.id === pd ? 'Relatore' : d.size.width + ' x ' + d.size.height;
+    const sub = d.id === pd ? T('Relatore') : d.size.width + ' x ' + d.size.height;
     const html = `<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:transparent;font-family:Calibri,'Segoe UI',sans-serif">
-      <div style="width:320px;height:220px;border-radius:18px;background:rgba(15,19,30,.92);border:3px solid #d9b45a;color:#f3f0e8;display:flex;flex-direction:column;align-items:center;justify-content:center">
-      <div style="font-size:120px;line-height:1;font-weight:700;color:#d9b45a">${i + 1}</div><div style="font-size:24px;margin-top:8px">${sub}</div></div></body>`;
+      <div style="box-sizing:border-box;width:280px;height:168px;border-radius:16px;background:rgba(15,19,30,.92);border:3px solid #d9b45a;color:#f3f0e8;display:flex;flex-direction:column;align-items:center;justify-content:center">
+      <div style="font-size:92px;line-height:1;font-weight:700;color:#d9b45a">${i + 1}</div><div style="font-size:22px;margin-top:6px">${sub}</div></div></body>`;
     w.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
-    w.once('ready-to-show', () => w.showInactive());
+    w.once('ready-to-show', () => { if (gen !== idGen || w.isDestroyed()) return; w.setBounds(rect); w.showInactive(); });
     idWins.push(w);
   });
 }
+/* Scambia gli schermi: il relatore va dove c'era il proiettore e il proiettore dove c'era il relatore.
+ * Con il proiettore spento sposta il relatore sull'altro schermo e ricorda il vecchio come schermo del proiettore. */
+function swapScreens() {
+  if (!pres || pres.isDestroyed()) return { ok: false };
+  const all = allDisplays(); if (all.length < 2) return { ok: false, error: 'single' };
+  const pd = presenterDisplay();
+  const td = all.find(d => d.id === AUD.displayId && d.id !== pd.id) || all.find(d => d.id !== pd.id);
+  if (!td) return { ok: false };
+  const wasOpen = AUD.open;
+  identify(false);
+  if (aud && !aud.isDestroyed() && fsIs(aud)) fsSet(aud, false);
+  setTimeout(() => {
+    if (!pres || pres.isDestroyed()) return;
+    if (pres.isMaximized()) pres.unmaximize();
+    const wa = td.workArea;
+    pres.setBounds({ x: wa.x, y: wa.y, width: wa.width, height: wa.height });
+    pres.maximize();
+    AUD.displayId = pd.id;
+    if (wasOpen) setTimeout(() => { if (pres && !pres.isDestroyed() && AUD.open) showAudience(pd.id); }, 250); else notifyAud();
+  }, wasOpen ? 250 : 0);
+  return { ok: true, displayId: pd.id };
+}
 function notifyAud() {
-  if (pres && !pres.isDestroyed()) pres.webContents.send('aud-state', Object.assign({}, AUD, { fullscreen: !!(aud && AUD.open && aud.isFullScreen()), displays: displays(), presenterDisplay: presenterDisplay().id }));
+  if (pres && !pres.isDestroyed()) pres.webContents.send('aud-state', Object.assign({}, AUD, { fullscreen: !!(aud && AUD.open && fsIs(aud)), displays: displays(), presenterDisplay: presenterDisplay().id }));
 }
 
 /* ---------------------------------------------------------------- IPC */
-ipcMain.handle('lib:list', () => ({ decks: deckList(), engine: engineStatus(), settings: SETTINGS, version: app.getVersion(),
+ipcMain.handle('lib:list', () => ({ decks: deckList(), engine: engineStatus(), settings: SETTINGS, version: app.getVersion(), platform: process.platform,
   defaultMusic: musicSources(null).default.reduce((a, c) => a + c.tracks.length, 0) }));
 ipcMain.handle('lib:pick', async e => {
   const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: T('Importa presentazioni'), filters: [{ name: T('Presentazioni PowerPoint'), extensions: ['pptx'] }], properties: ['openFile', 'multiSelections'] });
@@ -499,6 +545,7 @@ ipcMain.handle('lib:reveal', (e, id) => { const s = readJson(path.join(deckDir(i
 ipcMain.handle('settings:set', (e, o) => { Object.assign(SETTINGS, o); saveSettings(); return SETTINGS; });
 ipcMain.handle('open:data', () => shell.openPath(DATA));
 ipcMain.handle('engine:download', async e => {
+  if (process.platform !== 'win32') return { ok: false, error: 'Su questo sistema LibreOffice si installa dal sito libreoffice.org o dal gestore pacchetti' };
   try { const st = await downloadEngine((p, m) => e.sender.send('job:progress', { p, m })); return { ok: true, st }; }
   catch (err) { return { ok: false, error: String(err.message || err) }; }
 });
@@ -564,7 +611,8 @@ ipcMain.handle('aud:hide', () => { hideAudience(); return true; });
 ipcMain.handle('aud:lock', (e, on) => { if (!AUD.open) return false; AUD.locked = !!on; applyLock(); notifyAud(); return AUD.locked; });
 ipcMain.handle('aud:state', () => { notifyAud(); return true; });
 ipcMain.handle('aud:identify', (e, on) => { identify(!!on); return true; });
-ipcMain.handle('aud:fullscreen', () => { if (aud && AUD.open) { const d = pickDisplay(AUD.displayId); aud.setBounds(d.bounds); aud.setFullScreen(true); } setTimeout(notifyAud, 300); return true; });
+ipcMain.handle('aud:swap', () => swapScreens());
+ipcMain.handle('aud:fullscreen', () => { if (aud && AUD.open) { const d = pickDisplay(AUD.displayId); aud.setBounds(d.bounds); fsSet(aud, true); } setTimeout(notifyAud, 300); return true; });
 ipcMain.on('p2a', (e, m) => { if (aud && !aud.isDestroyed()) aud.webContents.send('msg', m); });
 ipcMain.on('a2p', (e, m) => { if (pres && !pres.isDestroyed()) pres.webContents.send('msg', m); });
 ipcMain.handle('app:back', () => {
@@ -639,7 +687,7 @@ ipcMain.handle('engine:update', async (e, opt) => {
 ipcMain.handle('app:quit', () => { if (pres) pres.close(); else app.quit(); });
 
 app.whenReady().then(() => {
-  const ch = () => { if (aud && AUD.open && !screen.getAllDisplays().some(d => d.id === AUD.displayId)) hideAudience(); notifyAud(); };
+  const ch = () => { if (aud && AUD.open && !allDisplays().some(d => d.id === AUD.displayId)) hideAudience(); notifyAud(); };
   screen.on('display-added', ch); screen.on('display-removed', ch); screen.on('display-metrics-changed', ch);
   if (process.env.INREGIA_OPEN) { try { openPresenter(process.env.INREGIA_OPEN); return; } catch (e) {} }
   openLibrary();

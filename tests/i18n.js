@@ -60,6 +60,9 @@ async function until(fn, ms = 20000, step = 250) { const t = Date.now(); for (;;
     await lib.evaluate(() => { setTimeout(() => DP.invoke('deck:open', 'Presentazione di prova'), 10); });
     const pr = await until(() => app.windows().find(w => w.url().includes('presenter.html') && !w.isClosed()), 20000);
     await pr.waitForLoadState(); await sleep(1500);
+    // guida al primo avvio: si scorrono tutti i passaggi per raccogliere i testi
+    for (let i = 0; i < 12 && await pr.evaluate(() => !!document.querySelector('.dlg-bg.tour')); i++) { await sleep(450); await pr.keyboard.press('Enter'); }
+    await sleep(300);
     if (await pr.evaluate(() => !!document.querySelector('.dlg-bg'))) { await pr.keyboard.press('Escape'); await sleep(300); }
     if (process.env.INREGIA_SHOTS) await pr.screenshot({ path: path.join(ROOT, 'test-output', `i18n-${lang}-presenter.png`) });
     step(lang + ': schede relatore');

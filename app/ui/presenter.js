@@ -13,7 +13,7 @@ let AUD = { open: false, locked: false, displays: [], displayId: null };
 let curView = null, nxtView = null, mediaIdx = 0;
 
 /* statico */
-setBtn('bTmr', 'play'); setBtn('bTmr0', 'refresh'); setBtn('bHelp', 'help'); setBtn('bList', 'library'); setBtn('bQuit', 'power');
+setBtn('bSwap', 'swap'); setBtn('bTmr', 'play'); setBtn('bTmr0', 'refresh'); setBtn('bHelp', 'help'); setBtn('bList', 'library'); setBtn('bQuit', 'power');
 setBtn('bBlack', 'black'); setBtn('bWhite', 'white'); setBtn('bPtr', 'pointer'); setBtn('bFs', 'monitor');
 setBtn('bFirst', 'first'); setBtn('bPrev', 'prev', 'Indietro'); $('bNext').innerHTML = '<span>Avanti</span>' + ic('next');
 setBtn('mPlay', 'play'); setBtn('mStop', 'stop'); setBtn('mBack', 'back10'); setBtn('mFwd', 'fwd10');
@@ -200,6 +200,7 @@ function audUI() {
   $('bProj').className = 'btn sm' + (AUD.open ? '' : ' primary');
   $('bProj').title = AUD.open ? 'Spegni il proiettore e resta sul relatore (Esc)' : 'Scegli lo schermo e avvia la proiezione (F5)';
   $('bFs').style.display = AUD.open && !same && !AUD.fullscreen ? '' : 'none';
+  $('bSwap').style.display = AUD.displays.length > 1 ? '' : 'none';
   setBtn('bLock', AUD.locked ? 'lock' : 'unlock', AUD.locked ? 'Bloccato' : 'Blocca');
   $('bLock').className = 'btn sm' + (AUD.locked ? ' live' : '');
   $('bLock').setAttribute('aria-pressed', String(!!AUD.locked));
@@ -252,6 +253,11 @@ function openOn(id) {
 function projToggle() { if (AUD.open) DP.invoke('aud:hide'); else chooseDisplay(); }
 $('bProj').onclick = projToggle;
 $('bFs').onclick = () => DP.invoke('aud:fullscreen');
+function swapScreens() {
+  if (isModal() || AUD.displays.length < 2) return;
+  DP.invoke('aud:swap').then(r => { if (r && r.ok) { ST.displayId = r.displayId; save(); toast('Relatore e proiettore invertiti', 'ok', 2200); } });
+}
+$('bSwap').onclick = swapScreens;
 $('bLock').onclick = () => DP.invoke('aud:lock', !AUD.locked).then(v => toast(v ? 'Proiettore bloccato: nessuna azione possibile sul suo schermo' : 'Proiettore sbloccato', v ? 'ok' : ''));
 function setCover(c) {
   S.cover = S.cover === c ? null : c; send({ t: 'cover', c: S.cover });
@@ -473,7 +479,8 @@ function musUI() {
   setBtn('muPlay', MST.playing ? 'pause' : 'play');
   const x = MST.id ? TR.get(MST.id) : null;
   $('npName').textContent = x ? x.name : (QUEUE.length ? 'Pronto: ' + (TR.get(QUEUE[0]) || {}).name : 'Nessun brano in coda');
-  $('npTime').textContent = (MST.held ? 'In pausa durante il video · ' : '') + fmtT(MST.cur) + ' / ' + fmtT(MST.dur);
+  $('npTime').textContent = (MST.fading ? 'Sfumando · ' : MST.held ? 'In pausa durante il video · ' : '') + fmtT(MST.cur) + ' / ' + fmtT(MST.dur);
+  setBtn('muStop', 'fade', MST.fading ? 'Sfumando' : 'Sfuma'); $('muStop').classList.toggle('live', !!MST.fading); $('muStop').setAttribute('aria-busy', String(!!MST.fading));
   $('npProg').style.width = (MST.dur ? Math.min(100, MST.cur / MST.dur * 100) : 0) + '%';
   markCur();
 }
@@ -487,7 +494,13 @@ const pushMo = () => { send({ t: 'mus', a: 'opts', opts: MO }); moUI(); save(); 
 $('muPlay').onclick = () => { if (!QUEUE.length && !MST.id) { toast('La coda è vuota: aggiungi brani da "Brani".', 'warn'); return; } send({ t: 'mus', a: 'toggle' }); };
 $('muNext').onclick = () => send({ t: 'mus', a: 'next' });
 $('muPrev').onclick = () => send({ t: 'mus', a: 'prev' });
-$('muStop').onclick = () => send({ t: 'mus', a: 'stop', fade: Math.max(1.5, MO.xf) });
+/* Sfuma e ferma: la durata segue la dissolvenza tra brani (da 2 a 8 s). */
+function musFade() {
+  if (MST.fading) return;
+  if (!MST.playing) { toast('La musica non è in riproduzione.', '', 2200); return; }
+  send({ t: 'mus', a: 'stop', fade: Math.min(8, Math.max(2, MO.xf)) });
+}
+$('muStop').onclick = musFade;
 $('muShuf').onclick = () => { MO.shuffle = !MO.shuffle; pushMo(); };
 $('muRep').onclick = () => { MO.repeat = { all: 'one', one: 'off', off: 'all' }[MO.repeat]; pushMo(); };
 $('muXf').oninput = e => { MO.xf = +e.target.value; pushMo(); };
@@ -538,6 +551,7 @@ let buf = '', bufT = null;
 function showBuf() { const g = $('goto'); g.style.display = buf ? 'block' : 'none'; g.textContent = buf ? 'Slide ' + buf : ''; clearTimeout(bufT); bufT = setTimeout(() => { buf = ''; showBuf(); }, 3000); }
 function onKey(k, shift, ctrl) {
   if (ctrl && (k === 'l' || k === 'L')) { if (AUD.open) $('bLock').click(); return true; }
+  if (ctrl && (k === 'i' || k === 'I')) { swapScreens(); return true; }
   if (ctrl) return false;
   if (/^[0-9]$/.test(k)) { buf = (buf + k).slice(0, 3); showBuf(); return true; }
   if (k === 'Enter' && buf) { const n = parseInt(buf, 10); buf = ''; showBuf(); if (n >= 1 && n <= N) go(n, 'jump'); return true; }
@@ -556,6 +570,7 @@ function onKey(k, shift, ctrl) {
     case 'z': case 'Z': togglePtr(); break;
     case 'm': case 'M': $('muPlay').click(); break;
     case 'n': case 'N': send({ t: 'mus', a: 'next' }); break;
+    case 'f': case 'F': musFade(); break;
     case '+': case '=': FAD.mas.set(Math.min(12, MIX.mas.db + 1), true); break;
     case '-': case '_': FAD.mas.set(Math.max(-60, MIX.mas.db - 1), true); break;
     case 'F1': help(); break;
@@ -577,13 +592,31 @@ document.addEventListener('mouseup', e => { const b = e.target.closest('button')
 function help() {
   const R = [['Avanti', 'Spazio, Freccia destra, PagGiù, Invio'], ['Indietro', 'Freccia sinistra, PagSù, Backspace'], ['Inizio, fine', 'Home, Fine'], ['Vai alla slide', 'Numero, poi Invio'],
     ['Video: avvia o pausa, stop', 'P, S'], ['Video: indietro o avanti di 10 s', 'J, L'], ['Schermo nero, bianco', 'B, W'], ['Puntatore laser', 'Z'],
-    ['Musica: avvia o pausa, successivo', 'M, N'], ['Volume master', '+, -'], ['Accendi il proiettore', 'F5'], ['Spegni il proiettore', 'Esc'], ['Lucchetto del proiettore', 'Ctrl+L']];
-  dialogBox('Scorciatoie da tastiera', `<div class="help"><table>${R.map(r => `<tr><td>${r[0]}</td><td>${r[1].split(', ').map(x => '<kbd>' + esc(x) + '</kbd>').join(' ')}</td></tr>`).join('')}</table></div>`, [['Chiudi', 'primary', null, ['Escape', 'Enter', 'F1']]], 'help');
+    ['Musica: avvia o pausa, successivo', 'M, N'], ['Musica: sfuma e ferma', 'F'], ['Volume master', '+, -'], ['Accendi il proiettore', 'F5'], ['Spegni il proiettore', 'Esc'], ['Lucchetto del proiettore', 'Ctrl+L'], ['Inverti relatore e proiettore', 'Ctrl+I']];
+  dialogBox('Scorciatoie da tastiera', `<div class="help"><table>${R.map(r => `<tr><td>${r[0]}</td><td>${r[1].split(', ').map(x => '<kbd>' + esc(x) + '</kbd>').join(' ')}</td></tr>`).join('')}</table></div>`, [['Rivedi la guida', '', () => setTimeout(() => startGuide(), 0), ['g', 'G']], ['Chiudi', 'primary', null, ['Escape', 'Enter', 'F1']]], 'help');
 }
 $('bHelp').onclick = help;
 $('bList').onclick = () => dialogBox('Tornare alla libreria?', '<p>La presentazione e il proiettore vengono chiusi.</p>', [['Annulla', '', null, ['Escape']], ['Torna alla libreria', 'primary', () => DP.invoke('app:back'), ['Enter']]], 'library');
 $('bQuit').onclick = () => DP.invoke('app:quit');
 $('bNext').onclick = () => next(); $('bPrev').onclick = prev; $('bFirst').onclick = first;
+
+
+/* =============================================================== guida
+   Si apre da sola la prima volta che si apre una presentazione; "Rivedi la guida" (F1) la riapre. */
+function startGuide(after) {
+  const steps = [
+    { title: 'Benvenuto nel relatore', text: 'Da qui comandi la presentazione: tu vedi slide, note e comandi, il pubblico vede solo le slide sul proiettore. Ti mostro i comandi principali in meno di un minuto.' },
+    { sel: ['#bFirst', '#bNext'], title: 'Le slide', text: 'Con questi pulsanti passi da una slide all\'altra o torni all\'inizio. Da tastiera usa Spazio o la freccia destra per andare avanti e la freccia sinistra per tornare indietro. Se la slide ha animazioni, ogni pressione ne fa partire una.' },
+    { sel: ['#mediaCtl'], alt: ['#noMedia'], title: 'Video e audio', text: 'Quando una slide contiene un video o un audio lo controlli da questa zona: avvia o pausa, stop, indietro e avanti di 10 secondi, barra di posizione. Il video non parte mai da solo e, quando finisce, la slide non avanza: decidi sempre tu. Da tastiera: P avvia o mette in pausa, S ferma, J e L spostano di 10 secondi.' },
+    { sel: ['.grp.proj'], title: 'Il proiettore', text: 'Proietta (F5) ti fa scegliere lo schermo del pubblico: il numero grande compare su ogni schermo. Inverti scambia relatore e proiettore (Ctrl+I), il lucchetto blocca ogni azione sullo schermo del pubblico (Ctrl+L) ed Esc spegne il proiettore.' },
+    { sel: ['#bBlack', '#bPtr'], title: 'Nero, bianco e laser', text: 'Lo schermo nero (B) e quello bianco (W) coprono il proiettore senza fermare nulla. Il laser (Z) mostra un puntatore rosso sul proiettore mentre muovi il mouse sopra l\'anteprima della slide.' },
+    { sel: ['.panel.tabs'], tab: 'music', title: 'Musica di sottofondo', text: 'Qui gestisci la musica: Play, brano precedente e successivo, Sfuma per abbassare il volume gradualmente e fermarla, coda e raccolta dei brani. Da tastiera: M avvia o mette in pausa, N passa al brano successivo, F sfuma.' },
+    { sel: ['.panel.tabs'], tab: 'audio', title: 'Audio e mixer', text: 'Tre canali (slide, musica, master) con fader fino a +12 dB e misuratori, più un equalizzatore a 10 bande. In basso puoi far abbassare la musica da sola mentre parte un video o un audio.' },
+    { sel: ['#strip'], title: 'Miniature e note', text: 'In basso trovi tutte le slide: un clic su una miniatura ti porta lì. Le note della slide sono nella scheda Note; in alto trovi l\'ora e il cronometro.' },
+    { sel: ['#bHelp'], title: 'Tutto pronto', text: 'Premi F1 in qualsiasi momento per vedere tutte le scorciatoie; da lì puoi rivedere questa guida. Buona presentazione.' },
+  ];
+  startTour(steps, () => { if (!SET.tourDone) { SET.tourDone = true; DP.invoke('settings:set', { tourDone: true }); } if (after) after(); });
+}
 
 /* =============================================================== messaggi */
 DP.on('msg', m => {
@@ -632,7 +665,8 @@ function syncAudience() {
   await mlib.load();
   DP.invoke('aud:state');
   requestAnimationFrame(frame);
-  if (ST.n > 1 && ST.n <= N) dialogBox('Riprendere la presentazione?', `<p>L'ultima volta eri alla slide ${ST.n}.</p>`, [['Dall\'inizio', '', null, ['Escape', 'Home']], [`Riprendi dalla slide ${ST.n}`, 'primary', () => go(ST.n, 'jump'), ['Enter']]], 'play');
+  const resume = () => { if (ST.n > 1 && ST.n <= N) dialogBox('Riprendere la presentazione?', `<p>L'ultima volta eri alla slide ${ST.n}.</p>`, [['Dall\'inizio', '', null, ['Escape', 'Home']], [`Riprendi dalla slide ${ST.n}`, 'primary', () => go(ST.n, 'jump'), ['Enter']]], 'play'); };
+  if (!SET.tourDone) setTimeout(() => startGuide(resume), 500); else resume();
   if (M.warnings && M.warnings.length) toast(M.warnings.map(T).join(' | '), 'warn', 7000);
 })();
 

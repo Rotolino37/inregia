@@ -155,3 +155,15 @@ main{display:grid;grid-template-columns:minmax(0,1fr) clamp(440px,34vw,680px);ga
 .dcard.on b{color:var(--gold)}
 .dcard:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .dnote{min-height:1.4em;font-size:14px;color:var(--warn);margin-top:8px}
+
+/* guida del relatore */
+.dlg-bg.tour{display:block;background:transparent;animation:none}
+.dlg-bg.tour.center{display:flex;background:oklch(0.1 0.02 262 / 0.72)}
+.tspot{position:fixed;z-index:101;border-radius:10px;border:2px solid var(--gold);box-shadow:0 0 0 9999px oklch(0.1 0.02 262 / 0.72);pointer-events:none;transition:left .2s var(--ease),top .2s var(--ease),width .2s var(--ease),height .2s var(--ease)}
+.tcard{position:fixed;z-index:102;width:min(380px,calc(100vw - 24px));padding:18px 20px;border-radius:var(--r-m);background:var(--s1);border:1px solid var(--line2);box-shadow:var(--shadow-o)}
+.dlg-bg.tour.center .tcard{position:relative}
+.tcard .tstep{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--gold);margin-bottom:4px}
+.tcard .ttitle{font-size:20px;margin:0 0 8px}
+.tcard .tbody{margin:0 0 16px;color:var(--t2);font-size:15px;line-height:1.45}
+.tcard .trow{display:flex;align-items:center;gap:8px}
+.tcard .trow .sp{flex:1}

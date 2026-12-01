@@ -8,6 +8,14 @@
 
 Chi ha una beta: dalla beta 2 in poi basta "Aggiorna" in Impostazioni > Aggiornamenti; dalla beta 1 si installa sopra. Presentazioni e musica aggiunta restano.
 
+## Novità della v2026.12.3
+
+- **Scelta dello schermo**: i numeri dei monitor ("1 - Relatore", dimensioni) compaiono in basso a sinistra di ogni schermo, come nelle impostazioni di Windows, e non coprono più la finestra di scelta. Dopo aver scelto il proiettore non restano più numeri a schermo.
+- **Inverti relatore e proiettore**: nuovo pulsante (Ctrl+I) che scambia i due schermi, anche a proiettore già aperto.
+- **Musica, Sfuma**: la dissolvenza ora scende in modo uniforme all'orecchio (prima l'ultima parte si sentiva a scatto), il pulsante mostra "Sfumando" con il tempo residuo, a fine sfumatura la musica si ferma e riparte dall'inizio. Tasto rapido: F.
+- **Guida iniziale**: alla prima apertura di una presentazione una breve guida mostra i pulsanti per slide, video, musica, laser e proiettore. Si salta con Esc e si rivede da F1 > Rivedi la guida.
+- **macOS e Linux**: pacchetti non firmati per Apple Silicon, Intel e Linux x64. Richiedono LibreOffice installato a parte. Meno collaudati della versione Windows.
+
 ## Novità della v2026.12.2
 
 - **Lingue**: interfaccia e installer in italiano, inglese, tedesco, francese e spagnolo. Si usa la lingua di Windows (inglese se non è tra queste); si cambia in Impostazioni > Sistema > Lingua.

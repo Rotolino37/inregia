@@ -23,7 +23,8 @@ Updates: if you agree (InRegia asks once), the library checks for new versions a
 - Projector: the presentation only, with no bars, cursor or controls.
 - Presenter: current and next slide, animation progress, notes, timer, clickable thumbnails, live video preview.
 - Lock: blocks any action on the projector screen (mouse, keyboard, closing).
-- The projector never opens on its own: press Proietta (F5), confirm the screen (a large number appears on each one) and it opens full screen, always on top. Esc turns it off and leaves you on the presenter.
+- The projector never opens on its own: press Proietta (F5), confirm the screen (a number card appears in the bottom-left corner of each one, like the Windows display settings) and it opens full screen, always on top. Esc turns it off and leaves you on the presenter.
+- Swap presenter and projector with one button (Ctrl+I), also with the projector already open.
 - Black or white screen and laser pointer controlled from the presenter.
 
 **Video under control**
@@ -39,7 +40,10 @@ Updates: if you agree (InRegia asks once), the library checks for new versions a
 - Default: over an hour of original music for each of 7 genres (Lofi Chill, Lounge, Ambient, Piano, Acoustic, Corporate, Cinematic), Opus at 64 kbps (about 37 MB per genre). Filter by genre; in the presenter the selected genres are the ones that feed the queue. Missing genres can be downloaded from the Music tab.
 - Global: tracks you add for every presentation.
 - Presentation: tracks for a single presentation.
-- Add tracks by dragging them in or picking several at once. Editable queue, crossfade (0-15 s), shuffle, repeat, fade-out, automatic ducking during videos. With ducking set to "to silence" the music pauses at the end of the fade and resumes, fading in, when the video ends.
+- Add tracks by dragging them in or picking several at once. Editable queue, crossfade (0-15 s), shuffle, repeat, fade-out (Sfuma, key F; the level falls evenly to the ear, then the music stops and rewinds), automatic ducking during videos. With ducking set to "to silence" the music pauses at the end of the fade and resumes, fading in, when the video ends.
+
+**First-run guide**
+- The first time you open a real presentation (not the library) a short tour shows which buttons drive slides, video, music, laser and projector. It can be skipped with Esc and reopened from the help dialog (F1 > Rivedi la guida).
 
 **Languages**
 - Interface and installer in English, Italian, German, French and Spanish. The Windows language is used (English if it is not one of these); change it in Settings > System > Language.
@@ -54,7 +58,9 @@ Updates: if you agree (InRegia asks once), the library checks for new versions a
 The original .pptx files are never modified.
 
 ## Requirements
-Windows 10 or 11, 64-bit.
+Windows 10 or 11, 64-bit (full installer, auto-update, bundled LibreOffice).
+
+macOS (Apple Silicon and Intel) and Linux x64 packages are available from Releases as plain archives: no installer, no auto-update, and LibreOffice must be installed separately (macOS: `brew install --cask libreoffice`; Linux: `sudo apt install libreoffice-impress`). The macOS app is ad-hoc signed, not notarized: on first launch use right-click > Open. These two builds are less tested than the Windows one; the Linux build is exercised by the automated tests, the macOS build only gets a start-up check in CI.
 
 ## Build from source
 
