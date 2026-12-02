@@ -1,49 +1,49 @@
-## Installazione
+## Installation
 
-1. Scarica **InRegia-Setup** (il file .exe qui sotto) e avvialo.
-2. Scegli la cartella (predefinita: `C:\Program Files\InRegia`) e i componenti:
-   - **Motore di conversione LibreOffice**: circa 350 MB da scaricare. Se sul PC c'è PowerPoint, è PowerPoint a convertire le slide; LibreOffice resta come riserva.
-   - **Musica di sottofondo**: 7 generi, oltre un'ora ciascuno (Lofi Chill, Lounge, Ambient, Pianoforte, Acustico, Corporate, Cinematico), circa 37 MB per genere.
-3. L'installer scarica tutto, crea il collegamento sul desktop e la voce nel menu Start. Disinstallazione da Impostazioni di Windows > App.
+1. Download **InRegia-Setup** (the .exe file below) and run it.
+2. Choose the folder (default: `C:\Program Files\InRegia`) and the components:
+   - **LibreOffice conversion engine**: about 350 MB to download. If PowerPoint is installed on the PC, PowerPoint converts the slides; LibreOffice stays as a fallback.
+   - **Background music**: 7 genres, over an hour each (Lofi Chill, Lounge, Ambient, Piano, Acoustic, Corporate, Cinematic), about 37 MB per genre.
+3. The installer downloads everything, creates the desktop shortcut and the Start menu entry. Uninstall from Windows Settings > Apps.
 
-Chi ha una beta: dalla beta 2 in poi basta "Aggiorna" in Impostazioni > Aggiornamenti; dalla beta 1 si installa sopra. Presentazioni e musica aggiunta restano.
+If you have a beta: from beta 2 onwards just press "Update" in Settings > Updates; from beta 1, install over it. Your presentations and added music are kept.
 
-## Novità della v2026.12.3
+## What's new in v2026.12.3
 
-- **Scelta dello schermo**: i numeri dei monitor ("1 - Relatore", dimensioni) compaiono in basso a sinistra di ogni schermo, come nelle impostazioni di Windows, e non coprono più la finestra di scelta. Dopo aver scelto il proiettore non restano più numeri a schermo.
-- **Inverti relatore e proiettore**: nuovo pulsante (Ctrl+I) che scambia i due schermi, anche a proiettore già aperto.
-- **Musica, Sfuma**: la dissolvenza ora scende in modo uniforme all'orecchio (prima l'ultima parte si sentiva a scatto), il pulsante mostra "Sfumando" con il tempo residuo, a fine sfumatura la musica si ferma e riparte dall'inizio. Tasto rapido: F.
-- **Guida iniziale**: alla prima apertura di una presentazione una breve guida mostra i pulsanti per slide, video, musica, laser e proiettore. Si salta con Esc e si rivede da F1 > Rivedi la guida.
-- **macOS e Linux**: pacchetti non firmati per Apple Silicon, Intel e Linux x64. Richiedono LibreOffice installato a parte. Meno collaudati della versione Windows.
+- **Screen selection**: the monitor numbers ("1 - Presenter", resolution) now appear in the bottom-left corner of each screen, like in Windows display settings, and no longer cover the selection dialog. After you pick the projector, no numbers are left on screen.
+- **Swap presenter and projector**: new button (Ctrl+I) that swaps the two screens, even with the projector already open.
+- **Music, Fade out**: the fade now falls evenly to the ear (the last part used to sound abrupt), the button shows "Fading out" with the remaining time, and when the fade ends the music stops and restarts from the beginning. Shortcut: F.
+- **First-run guide**: the first time you open a presentation, a short guide shows the buttons for slides, video, music, laser and projector. Skip it with Esc and bring it back from F1 > Show the guide again.
+- **macOS and Linux**: unsigned packages for Apple Silicon, Intel and Linux x64. They need LibreOffice installed separately. Less tested than the Windows version.
 
-## Novità della v2026.12.2
+## What's new in v2026.12.2
 
-- **Lingue**: interfaccia e installer in italiano, inglese, tedesco, francese e spagnolo. Si usa la lingua di Windows (inglese se non è tra queste); si cambia in Impostazioni > Sistema > Lingua.
-- **Musica in pausa durante i video**: con "Abbassa la musica durante video e audio delle slide" impostato a "fino al silenzio", al termine della dissolvenza la musica va in pausa; quando il video finisce riparte dallo stesso punto, sempre in dissolvenza.
+- **Languages**: interface and installer in Italian, English, German, French and Spanish. It follows the Windows language (English if it is not one of these); change it in Settings > System > Language.
+- **Music pauses during videos**: with "Lower the music during slide video and audio" set to "to silence (pause)", the music pauses when the fade ends and resumes from the same point, again with a fade, when the video finishes.
 
-## Novità della v2026.12.1
+## What's new in v2026.12.1
 
-- **Relatore fermo**: cliccando gli interruttori "Usa" nella scheda Musica l'intera finestra del relatore poteva spostarsi verso l'alto. Corretto: la finestra non scorre più, scorrono solo i pannelli.
-- La striscia delle miniature segue la slide corrente senza muovere il resto dell'interfaccia.
+- **Steady presenter window**: clicking the "Use" switches in the Music tab could scroll the whole presenter window upwards. Fixed: the window no longer scrolls, only the panels do.
+- The thumbnail strip follows the current slide without moving the rest of the interface.
 
-Aggiornamento: Impostazioni > Aggiornamenti > "Aggiorna", oppure installa sopra.
+To update: Settings > Updates > "Update", or install over the existing version.
 
-## Cosa fa InRegia
+## What InRegia does
 
-- **Presentazioni PowerPoint dal vivo**: importi il .pptx (trascinandolo o scegliendolo) e lo presenti con relatore e proiettore separati. Slide fedeli all'originale: con PowerPoint installato le converte PowerPoint stesso; con LibreOffice InRegia fornisce al motore i font del documento (font cloud di Microsoft 365, installati per utente, incorporati nel file, aggiunti a mano) e segnala quelli introvabili.
-- **Transizioni e animazioni**: morph, transizioni (dissolvenza, spinta, ruota, veneziane, scacchiera, tende e altre), animazioni per paragrafo, percorsi di movimento, rotazione, ingrandimento, trasparenza. Tabella completa nel [README](https://github.com/Rotolino37/inregia#powerpoint-compatibility).
-- **Proiettore**: si apre solo quando premi "Proietta" (F5), dopo aver scelto lo schermo; resta sempre in primo piano. Esc lo spegne. Lucchetto per bloccare lo schermo del pubblico.
-- **Video e audio**: non partono mai da soli; Play con un clic, anteprima del video nel relatore, avviso se passi oltre un video non avviato.
-- **Regia audio**: mixer con fader fino a +12 dB, VU meter, equalizzatore a 10 bande con 21 stili, musica di sottofondo con coda, dissolvenza incrociata e abbassamento automatico durante i video.
-- **Musica**: predefinita (7 generi, filtro per genere), globale e per presentazione, con trascinamento dei file.
-- **Cinque lingue**: italiano, inglese, tedesco, francese, spagnolo.
-- **Aggiornamenti con un clic** per InRegia e LibreOffice, solo se acconsenti al controllo.
+- **Live PowerPoint presentations**: import the .pptx (drag it in or pick it) and present it with separate presenter and projector screens. Slides stay faithful to the original: with PowerPoint installed, PowerPoint itself converts them; with LibreOffice, InRegia supplies the engine with the document's fonts (Microsoft 365 cloud fonts, per-user installed fonts, fonts embedded in the file, fonts added by hand) and reports the ones it cannot find.
+- **Transitions and animations**: morph, transitions (fade, push, wheel, blinds, checkerboard, curtains and others), per-paragraph animations, motion paths, spin, grow/shrink, transparency. Full table in the [README](https://github.com/Rotolino37/inregia#powerpoint-compatibility).
+- **Projector**: opens only when you press "Project" (F5), after you choose the screen; it stays always on top. Esc turns it off. A lock keeps the audience screen fixed.
+- **Video and audio**: never start on their own; one-click Play, video preview in the presenter view, a warning if you move past a video you have not started.
+- **Audio control**: mixer with faders up to +12 dB, VU meters, a 10-band equalizer with 21 styles, background music with a queue, crossfade and automatic ducking during videos.
+- **Music**: built-in (7 genres, genre filter), global and per presentation, with drag and drop of files.
+- **Five languages**: Italian, English, German, French, Spanish.
+- **One-click updates** for InRegia and LibreOffice, only if you agree to the update check.
 
-## Limiti noti
+## Known limitations
 
-- Se i file non sono ancora firmati digitalmente, Windows può mostrare "PC protetto da Windows": scegli "Ulteriori informazioni" e poi "Esegui comunque".
-- Senza PowerPoint, LibreOffice può impaginare in modo leggermente diverso testi molto lunghi o con adattamento automatico. Non supportati: cambi di colore nelle animazioni di enfasi, trigger (clic su una forma), animazioni per parola o lettera (animate come blocco unico).
+- While the files are not yet digitally signed, Windows may show "Windows protected your PC": choose "More info" and then "Run anyway".
+- Without PowerPoint, LibreOffice may lay out very long or auto-fitted text slightly differently. Not supported: colour changes in emphasis animations, triggers (clicking a shape), per-word or per-letter animations (animated as a single block).
 
-Verifica dei file: `SHA256SUMS.txt`.
+File verification: `SHA256SUMS.txt`.
 
-Code signing policy: [CODE_SIGNING_POLICY.md](https://github.com/Rotolino37/inregia/blob/main/CODE_SIGNING_POLICY.md). Privacy: InRegia non raccoglie né invia dati; si collega a internet solo per scaricare i componenti scelti e, se lo consenti, per controllare gli aggiornamenti (GitHub e The Document Foundation).
+Code signing policy: [CODE_SIGNING_POLICY.md](https://github.com/Rotolino37/inregia/blob/main/CODE_SIGNING_POLICY.md). Privacy: InRegia does not collect or send data; it connects to the internet only to download the components you choose and, if you allow it, to check for updates (GitHub and The Document Foundation).
